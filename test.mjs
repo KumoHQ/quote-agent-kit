@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { EMAILS, ANSWERS } from "./emails.mjs";
 import { BATTERY_EMAILS } from "./battery-emails.mjs";
+import { CASES, CASE_ANSWERS, VOLUME_CASE, VOLUME_ANSWER } from "./cases.mjs";
 import { decide } from "./agent.mjs";
 import { moneyIn } from "./checks.mjs";
 import { priceRequest } from "./rules.mjs";
@@ -21,10 +22,11 @@ const test = (name, fn) => {
   }
 };
 
-for (const s of EMAILS) {
-  test(`${s.id}: the right reading gives the answer written down`, () => {
+const answers = { ...ANSWERS, ...CASE_ANSWERS, [VOLUME_CASE.id]: VOLUME_ANSWER };
+for (const s of [...EMAILS, ...CASES, VOLUME_CASE]) {
+  test(`${s.id}: the reading gives the answer written down`, () => {
     const d = decide(s.email, s.expected, today);
-    const want = ANSWERS[s.id];
+    const want = answers[s.id];
     assert.equal(d.status, want.status);
     if (want.total) assert.equal(d.quote.pricing.total, want.total);
     if (want.ask) assert.deepEqual(d.quote.missingKeys, want.ask);
@@ -53,6 +55,9 @@ test("batteries, both missed: the check on the email holds it for a person", () 
 test("a number that is not in the email holds the quote", () => {
   const s = EMAILS.find((x) => x.id === "dxb-cdg");
   assert.equal(decide(s.email, { ...s.expected, total_weight_kg: 480 }, today).status, "held");
+});
+test("a volume that is not in the email still holds the quote", () => {
+  assert.equal(decide(VOLUME_CASE.email, { ...VOLUME_CASE.expected, total_volume_m3: 5.224 }, today).status, "held");
 });
 test("the reply is never given the desk's cost or margin, or a price on a refusal", () => {
   const ready = EMAILS.find((x) => x.id === "dxb-cdg");

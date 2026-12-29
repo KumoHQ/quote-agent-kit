@@ -20,6 +20,10 @@ Add `batteries` at the end to score it on ten battery shipments that never use t
 
     node run.mjs ./my-model.mjs batteries
 
+Or `cases`, to score it on the emails we wrote after breaking the agent on purpose:
+
+    node run.mjs ./my-model.mjs cases
+
 Your file exports one function. It gets a system prompt, the content and a JSON schema, and returns an object that fits the schema:
 
     export async function callModel({ system, content, schema }) {
@@ -42,10 +46,21 @@ Around all of them: `emails.mjs`, ten emails with the right answers written down
 
 `battery-emails.mjs` has ten battery shipments described without the words "battery" or "lithium", and three harmless ones. The first version of this code gave five of the ten a price. The model had written a warning about every one of them in the form's `unclear` field, and no code read that field. `askAboutNotes` in `checks.mjs` reads it now.
 
+## Break it on purpose
+
+    node break-it.mjs
+
+Ten right answers don't show that the tests work. `breaks.mjs` has twelve mistakes a developer could really make, one line each. `break-it.mjs` makes them one at a time in a copy of the kit, runs the emails again, and shows which mistakes nobody noticed.
+
+The ten emails catch five of the twelve. `cases.mjs` has one new case for each of the other seven, and together they catch all twelve. A rule you add needs a line in `breaks.mjs` and an email that fails without it.
+
+Letting a real model read the new emails also found a bug of ours. The check on numbers read a volume of 4.224 as 4,224, so it held a good quote. It accepts either now, and that email is in the tests.
+
 ## What it doesn't catch
 
 - A battery the model has no doubt about, or doesn't mention in its notes. Run your own model on the emails before you trust it.
 - The word check on the email also stops harmless requests, such as "no lithium". One of the three harmless emails shows this.
+- A slip of a thousand. An email can say 1,200 kg and mean twelve hundred, and the number check would also let 1.2 through, because it can't tell which way a comma is used.
 - Reading the notes costs an extra question now and then, for example when a customer only writes "e-commerce".
 
 Add your own words, and your own emails.

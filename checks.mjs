@@ -70,6 +70,10 @@ export function readingChecks(email, x) {
 
   // 2. Every number the model read appears in the email, or in a conversion it recorded.
   const pool = [...numbersIn(email), ...numbersIn((x.conversions || []).join(" "))];
+  // "4.224" can be 4,224 or 4.224. When the email allows both, accept either.
+  for (const t of `${email} ${(x.conversions || []).join(" ")}`.match(NUMBER_RE) || []) {
+    if (/^\d{1,3}[.,]\d{3}$/.test(t)) pool.push(Number(t.replace(",", ".")));
+  }
   const read = [];
   for (const p of x.pieces || []) {
     for (const [k, v] of Object.entries(p)) if (typeof v === "number" && k !== "quantity") read.push({ what: k.replace(/_/g, " "), v });
