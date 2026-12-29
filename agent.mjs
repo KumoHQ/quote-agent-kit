@@ -1,17 +1,19 @@
 // The whole agent: read, prove, price, refuse, ask, write and check, then stop for a person.
 import { readRequest, writeReply } from "./form.mjs";
-import { readingChecks, replyChecks } from "./checks.mjs";
+import { askAboutNotes, readingChecks, replyChecks } from "./checks.mjs";
 import { priceRequest } from "./rules.mjs";
 import { quoteForReply } from "./reply.mjs";
 
 // Prove, price, refuse, ask. No model in here, so it can be tested without one.
-// The important line is the first "if": a failed check on the reading is a stop, not a warning.
+// Two lines matter most. A failed check on the reading is a stop, not a warning. And the model's own
+// doubts are read, so a note about batteries becomes a question instead of being ignored.
 export function decide(email, reading, today = new Date()) {
   const checks = readingChecks(email, reading);
   const failed = checks.filter((c) => c.ok === false);
-  const quote = priceRequest(reading, today);
-  if (failed.length) return { status: "held", why: failed.map((c) => c.detail), checks, quote };
-  return { status: quote.status, why: quote.exceptions, checks, quote };
+  const priced = priceRequest(reading, today);
+  if (failed.length) return { status: "held", why: failed.map((c) => c.detail), checks, quote: priced };
+  const quote = askAboutNotes(priced, reading);
+  return { status: quote.status, why: quote.doubts || quote.exceptions, checks, quote };
 }
 
 // Runs one email up to the point where a person has to look at it. Nothing here sends anything.

@@ -103,6 +103,24 @@ export function readingChecks(email, x) {
   return checks;
 }
 
+// The model writes its doubts in "unclear". If one of them is about batteries or dangerous goods and the
+// quote was about to go out, ask the customer instead of sending a price.
+const DG_NOTE = /batter|lithium|dangerous goods|\bDG\b|\bUN ?(number|\d{4})/i;
+export function askAboutNotes(quote, reading) {
+  const doubts = (reading.unclear || []).filter((note) => DG_NOTE.test(note));
+  const flagged = (reading.special_handling || []).some((code) => code === "DG" || code === "LITHIUM_STANDALONE");
+  if (quote.status !== "ready" || flagged || !doubts.length) return quote;
+  return {
+    ...quote,
+    status: "needs_info",
+    doubts,
+    missing: [...quote.missing, MISSING.batteries.label],
+    missingKeys: [...quote.missingKeys, "batteries"],
+    handling: quote.handling.map((h) => (h.label === "General cargo" ? { ...h, ok: "warn", detail: "The model noted possible batteries or dangerous goods. The customer has to say." } : h)),
+    pricing: quote.pricing && { ...quote.pricing, indicative: true },
+  };
+}
+
 // ---------- Reply checks ----------
 // Every amount the quote allows the reply to state.
 function allowedAmounts(q) {
@@ -157,6 +175,9 @@ export function replyChecks(draft, q) {
   }
   if (q.status === "needs_info") {
     checks.push({ label: "No flight offered before the details are in", ok: offersLaneFlight ? "warn" : true, detail: offersLaneFlight ? `Names flight ${q.lane.flightPrefix}` : "No flight named" });
+  }
+  if (q.missingKeys?.includes("batteries")) {
+    checks.push({ label: "No price before the battery question is answered", ok: !amounts.length, detail: amounts.length ? `States ${amounts.map((a) => a.text).join(", ")}` : "No amounts" });
   }
   if (q.missingKeys?.length && q.status !== "ready") {
     // Keywords per missing item come from rules.mjs (MISSING), in English and French.

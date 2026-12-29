@@ -68,6 +68,7 @@ export const MISSING = {
   commodity: { label: "what the goods are (commodity)", keywords: ["commodity", "goods", "nature", "marchandise", "contenu", "description"] },
   un: { label: "UN number and class for the dangerous goods", keywords: ["UN number", "class", "numéro ONU", "classe"] },
   temp: { label: "temperature range for the pharma shipment", keywords: ["temperature", "température"] },
+  batteries: { label: "whether the shipment contains any batteries, and their UN number if it does", keywords: ["batter", "bater", "akku"] },
 };
 
 function newContext(req, today) {

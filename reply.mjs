@@ -44,7 +44,8 @@ export function quoteForReply(q, x, desk = DESK) {
   }
   if (q.status === "needs_info") {
     data.ask = q.missing;
-    if (q.pricing) data.indicative = { total_text: money(q, q.pricing.total), why: "Priced on what the email gives. It can change once the missing items are in." };
+    // With the battery question open, no price goes out, not even an indicative one.
+    if (q.pricing && !q.missingKeys.includes("batteries")) data.indicative = { total_text: money(q, q.pricing.total), why: "Priced on what the email gives. It can change once the missing items are in." };
   }
   if (q.status === "exception") data.problems = q.exceptions;
   return data;
