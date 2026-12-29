@@ -107,38 +107,55 @@ export function readingChecks(email, x) {
   return checks;
 }
 
+// "Cargo is at our warehouse now" has no day in it, so the model may leave the date empty. It isn't missing.
+const READY_NOW = /\b(ready|warehouse)\b[^.!?\n]{0,30}\b(now|today|already)\b|\b(now|today|already|immediately)\b[^.!?\n]{0,20}\b(ready|available|at (our|the|your) warehouse)\b|\bpr[êe]te?s? (maintenant|imm[ée]diatement)|\bdisponibles? (maintenant|imm[ée]diatement)|\bab sofort\b|\bsofort (abholbereit|verf[üu]gbar)/i;
+export const saysReadyNow = (email) => READY_NOW.test(String(email || ""));
+
 // The model writes its doubts in "unclear". If one of them is about batteries or dangerous goods and the
 // quote was about to go out, ask the customer instead of sending a price.
 const DG_NOTE = /batter|lithium|dangerous goods|\bDG\b|\bUN ?(number|\d{4})/i;
+// Words that name a kind of shipment, not what is in it. The model doesn't always doubt them, so code does.
+const KIND_WORDS = new Set("ecommerce general consolidated mixed assorted various goods cargo merchandise sample samples parcel parcels cartons boxes shipment items products and".split(" "));
+export function onlyNamesAKind(commodity) {
+  const words = String(commodity || "").toLowerCase().replace(/e-commerce/g, "ecommerce").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return words.length > 0 && words.every((w) => KIND_WORDS.has(w));
+}
 export function askAboutNotes(quote, reading) {
   const doubts = (reading.unclear || []).filter((note) => DG_NOTE.test(note));
+  const vagueGoods = !doubts.length && onlyNamesAKind(reading.commodity);
+  if (vagueGoods) doubts.push(`"${reading.commodity}" doesn't say what is in the boxes`);
   const flagged = (reading.special_handling || []).some((code) => code === "DG" || code === "LITHIUM_STANDALONE");
   if (quote.status !== "ready" || flagged || !doubts.length) return quote;
   return {
     ...quote,
     status: "needs_info",
     doubts,
+    notes: vagueGoods ? [...quote.notes, `The goods are only described as "${reading.commodity}". Ask what is in the boxes.`] : quote.notes,
     missing: [...quote.missing, MISSING.batteries.label],
     missingKeys: [...quote.missingKeys, "batteries"],
-    handling: quote.handling.map((h) => (h.label === "General cargo" ? { ...h, ok: "warn", detail: "The model noted possible batteries or dangerous goods. The customer has to say." } : h)),
+    handling: quote.handling.map((h) => (h.label === "General cargo" ? { ...h, ok: "warn", detail: vagueGoods ? "The goods are only named by their kind. The customer has to say what is in the boxes." : "The model noted possible batteries or dangerous goods. The customer has to say." } : h)),
     pricing: quote.pricing && { ...quote.pricing, indicative: true },
   };
 }
 
 // ---------- Reply checks ----------
-// Every amount the quote allows the reply to state.
+// Every amount the quote allows the reply to state. From the rate sheet, that is only the rate this quote
+// charges: the other rates are real prices too, but for someone else's weight.
 function allowedAmounts(q) {
   const out = [];
   if (!q.pricing) return out;
   for (const l of q.pricing.lines) out.push(Math.abs(l.amount), ...numbersIn(l.basis));
   out.push(q.pricing.total, q.pricing.allInPerKg);
-  for (const o of q.rateBreaks?.options || []) out.push(o.ratePerKg, ...(o.freight ? [o.freight] : []));
+  if (q.rateBreaks?.chosen) out.push(q.rateBreaks.chosen.ratePerKg, q.rateBreaks.chosen.freight);
   if (q.rateBreaks?.minimumCharge) out.push(q.rateBreaks.minimumCharge);
   return out;
 }
 
 const compact = (s) => String(s).toUpperCase().replace(/\s+/g, "");
 const flightParts = (prefix) => String(prefix || "").split("/").map(compact).filter(Boolean);
+
+// How a reply asks for the ready date, in English, French, German and Spanish.
+const ASKS_DATE = /\bready\b|\bavailable\b|which day|what day|prêt|disponib|bereit|listo|lista/i;
 
 export function replyChecks(draft, q) {
   const text = `${draft.subject}\n${draft.body}`;
@@ -169,6 +186,10 @@ export function replyChecks(draft, q) {
     const flight = flightParts(r.flight).every((f) => flat.includes(f));
     const date = dateVariants(r.date).some((v) => lower.includes(v));
     checks.push({ label: "Offers the flight the space check found", ok: flight && date, detail: `${r.flight} on ${longDate(r.date)}${flight && date ? "" : flight ? ": the date is missing" : ": the flight number is missing"}` });
+  }
+  if (q.status === "ready" && q.needsReadyDate) {
+    const asks = ASKS_DATE.test(draft.body);
+    checks.push({ label: "Asks for the ready date and offers no flight", ok: asks && !offersLaneFlight, detail: offersLaneFlight ? `Names flight ${q.lane.flightPrefix}` : asks ? "Asked, no flight named" : "Doesn't ask which day the cargo will be ready" });
   }
   if (q.status === "exception") {
     checks.push({

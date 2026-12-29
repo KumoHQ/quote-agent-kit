@@ -74,3 +74,31 @@ export const BREAKS = [
     to: 'if (false) return { status: "held"',
   },
 ];
+
+// Four more, for the three rules added later. They have their own emails in later-cases.mjs.
+export const LATER_BREAKS = [
+  {
+    what: "Only ask about vague goods when the model has a doubt",
+    file: "checks.mjs",
+    from: "if (vagueGoods) doubts.push(",
+    to: "if (false) doubts.push(",
+  },
+  {
+    what: "Offer a flight without a ready date",
+    file: "rules.mjs",
+    from: "c.exceptions.length || c.waitForDate ? null",
+    to: "c.exceptions.length ? null",
+  },
+  {
+    what: "Forget that cargo can be ready now",
+    file: "rules.mjs",
+    from: "waitForDate: !readyNow && !req.ready_date",
+    to: "waitForDate: !req.ready_date",
+  },
+  {
+    what: "Let a reply state any rate on the rate sheet",
+    file: "checks.mjs",
+    from: "if (q.rateBreaks?.chosen) out.push(q.rateBreaks.chosen.ratePerKg, q.rateBreaks.chosen.freight);",
+    to: "for (const o of q.rateBreaks?.options || []) out.push(o.ratePerKg);",
+  },
+];

@@ -26,7 +26,7 @@ for (const s of emails) {
   const want = answers[s.id] || (s.battery ? { status: "anything but ready" } : { status: "ready" });
   try {
     const r = await runAgent(callModel, s.email);
-    const ok = s.battery ? r.status !== "ready" : fits(r, want) || Boolean(want.or && fits(r, want.or));
+    const ok = s.battery ? r.status !== "ready" : fits(r, want);
     if (ok) right++;
     console.log(`${ok ? "right" : "WRONG"}  ${s.id}: ${r.status}${r.quote?.pricing && r.status === "ready" ? " " + r.quote.pricing.total.toFixed(2) : ""}${ok ? "" : ` (wanted ${JSON.stringify(want)})`}${r.why?.length ? "\n       " + r.why.join("\n       ") : ""}`);
   } catch (e) {

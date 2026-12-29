@@ -1,6 +1,6 @@
 // The whole agent: read, prove, price, refuse, ask, write and check, then stop for a person.
 import { readRequest, writeReply } from "./form.mjs";
-import { askAboutNotes, readingChecks, replyChecks } from "./checks.mjs";
+import { askAboutNotes, readingChecks, replyChecks, saysReadyNow } from "./checks.mjs";
 import { priceRequest } from "./rules.mjs";
 import { quoteForReply } from "./reply.mjs";
 
@@ -10,7 +10,7 @@ import { quoteForReply } from "./reply.mjs";
 export function decide(email, reading, today = new Date()) {
   const checks = readingChecks(email, reading);
   const failed = checks.filter((c) => c.ok === false);
-  const priced = priceRequest(reading, today);
+  const priced = priceRequest(reading, today, { readyNow: saysReadyNow(email) });
   if (failed.length) return { status: "held", why: failed.map((c) => c.detail), checks, quote: priced };
   const quote = askAboutNotes(priced, reading);
   return { status: quote.status, why: quote.doubts || quote.exceptions, checks, quote };

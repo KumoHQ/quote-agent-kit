@@ -385,8 +385,8 @@ Monsoon Cargo Services`,
 // The right answer for each email. Prices come from rules.mjs and the made-up rate sheet in data.mjs.
 export const ANSWERS = {
   "dxb-cdg": { status: "ready", total: 1939.88 },
-  // "E-commerce" doesn't say what is in the boxes. If the model notes that, asking is right too.
-  "pvg-cdg-ecom": { status: "ready", total: 2361.0, or: { status: "needs_info", ask: ["batteries"] } },
+  // "E-commerce" doesn't say what is in the boxes, so the agent asks. The total is what code works out meanwhile.
+  "pvg-cdg-ecom": { status: "needs_info", total: 2361.0, ask: ["batteries"] },
   "ist-jfk-dg": { status: "ready", total: 1444.2 },
   "fra-ptp-imperial": { status: "ready", total: 2084.24 },
   "pvg-cdg-pharma": { status: "ready", total: 8720.0 },

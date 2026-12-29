@@ -21,6 +21,7 @@ import {
 const round2 = (n) => Math.round(n * 100) / 100;
 const round3 = (n) => Math.round(n * 1000) / 1000;
 const roundUpHalf = (n) => Math.ceil(n * 2) / 2; // chargeable weight goes up to the next 0.5 kg
+const NO_DATE_NOTE = "The email gives no ready date, so no flight is offered yet. Ask which day the cargo will be ready.";
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function breakValue(key) {
@@ -71,10 +72,11 @@ export const MISSING = {
   batteries: { label: "whether the shipment contains any batteries, and their UN number if it does", keywords: ["batter", "bater", "akku"] },
 };
 
-function newContext(req, today) {
+// readyNow: the email says the cargo is ready already, so a flight from tomorrow is right.
+function newContext(req, today, { readyNow = false } = {}) {
   const todayStr = today.toISOString().slice(0, 10);
   const service = SERVICES[req.service] ? req.service : "standard";
-  const c = { req, todayStr, service, missing: [], missingKeys: [], exceptions: [], notes: [], rules: new Set(), sh: new Set() };
+  const c = { req, todayStr, service, waitForDate: !readyNow && !req.ready_date, missing: [], missingKeys: [], exceptions: [], notes: [], rules: new Set(), sh: new Set() };
   c.ask = (key) => {
     if (c.missingKeys.includes(key)) return;
     c.missingKeys.push(key);
@@ -381,8 +383,10 @@ export const STAGES = [
         return { ...f, needKg: c.chargeableKg, needM3: c.volumeM3 ? round2(c.volumeM3) : null, fitsWeight, fitsVolume, fits: fitsWeight !== false && fitsVolume !== false };
       });
       // A shipment this service can't carry gets no flight offer, only the space picture.
-      c.recommended = c.exceptions.length ? null : c.flights.find((f) => f.fits) || null;
+      // No ready date, no flight: the price can go out, but a flight picked from tomorrow is a guess.
+      c.recommended = c.exceptions.length || c.waitForDate ? null : c.flights.find((f) => f.fits) || null;
       if (c.exceptions.length) c.notes.push("No flight is offered until the desk resolves the issue above.");
+      else if (c.waitForDate) c.notes.push(NO_DATE_NOTE);
       else if (c.chargeableKg && !c.recommended) c.notes.push("None of the next three flights has enough space left. Space has to be requested from the airline.");
       if (c.recommended && c.flights[0] !== c.recommended) c.notes.push(`The first flight is full for this size, so the next one with space is offered.`);
       return { searchedFrom: from, flights: c.flights, recommended: c.recommended ? `${c.recommended.flight} on ${c.recommended.date}` : null };
@@ -451,6 +455,7 @@ function finish(c) {
     pricing: c.pricing,
     flights: c.flights,
     recommended: c.recommended,
+    ...(c.waitForDate && c.lane && c.status !== "exception" ? { needsReadyDate: true } : {}),
     // Detail for the page's explainers.
     weight: c.weight,
     rateBreaks: c.rateBreaks,
@@ -460,8 +465,8 @@ function finish(c) {
   };
 }
 
-export function priceRequest(req, today = new Date()) {
-  const c = newContext(req, today);
+export function priceRequest(req, today = new Date(), options) {
+  const c = newContext(req, today, options);
   for (const s of STAGES) s.run(c);
   return finish(c);
 }
