@@ -1,0 +1,8 @@
+{
+  "name": "quote-agent-kit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An AI agent that quotes air freight, in seven small parts, with ten test emails",
+  "scripts": { "test": "node test.mjs" }
+}
